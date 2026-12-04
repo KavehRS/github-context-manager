@@ -6,7 +6,6 @@ import json
 
 import httpx
 import pytest
-from tests.conftest import make_grok_response_payload
 
 from github_context_manager.config import GrokConfig
 from github_context_manager.grok.client import (
@@ -17,6 +16,7 @@ from github_context_manager.grok.client import (
 )
 from github_context_manager.grok.schemas import PROJECT_CLASSIFICATION_SCHEMA
 from github_context_manager.models import ProjectClassification
+from tests.conftest import make_grok_response_payload
 
 
 def test_grok_client_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:

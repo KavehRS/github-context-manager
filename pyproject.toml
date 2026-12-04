@@ -42,6 +42,9 @@ target-version = "py311"
 line-length = 110
 src = ["src", "tests"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["github_context_manager", "tests"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "S"]
 ignore = ["S101"]
