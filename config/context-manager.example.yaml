@@ -1,0 +1,76 @@
+# GitHub Context Manager — Full Annotated Example Configuration
+# Copy values into config/context-manager.yaml when graduating from explicit audit
+# to installation-wide repository discovery and automated synchronization.
+
+version: 1
+
+execution:
+  default_mode: audit
+  allow_writes: false
+  max_repositories_per_run: 50
+  max_cost_usd_per_run: 5.00
+  skip_unchanged: true
+  commit_author_name: "github-context-manager[bot]"
+  commit_author_email: "github-context-manager[bot]@users.noreply.github.com"
+  commit_message_prefix: "chore(context): synchronize repository context [skip ci]"
+
+grok:
+  base_url: "https://api.x.ai/v1"
+  model: "grok-4.7"
+  reasoning_effort: "low"
+  timeout_seconds: 90.0
+  connect_timeout_seconds: 15.0
+  max_retries: 4
+  retry_backoff_base_seconds: 2.0
+  max_output_tokens: 4096
+  store_responses: false
+  enable_prompt_caching: true
+  pricing_file: "config/pricing.yaml"
+
+github:
+  api_base_url: "https://api.github.com"
+  api_version: "2022-11-28"
+  timeout_seconds: 30.0
+  max_retries: 3
+  # Switch to "installation" after Phase I audit validation succeeds.
+  discovery_mode: "installation"
+  verify_commits: true
+
+discovery:
+  include: []
+  exclude:
+    - "KavehRS/legacy-*"
+    - "KavehRS/*-archive"
+  skip_archived: true
+  skip_disabled: true
+  skip_forks: true
+  skip_empty: true
+  repository_policies:
+    "KavehRS/github-context-manager":
+      mode: "audit"
+      sync_enabled: false
+      notes: "Keep control-plane repository audit-only or opt-in explicitly."
+    "KavehRS/example-service":
+      mode: "synchronize"
+      sync_enabled: true
+      notes: "Authorized for automated .context/ synchronization."
+
+safety:
+  allowed_paths:
+    - ".context/MEMORY.md"
+    - ".context/MASTER_PROMPT.md"
+    - ".context/context.json"
+  max_files_per_commit: 3
+  max_file_bytes: 131072
+  max_total_diff_bytes: 262144
+  max_collected_files: 40
+  max_bytes_per_collected_file: 16384
+  max_total_collected_bytes: 120000
+  enforce_secret_scanning: true
+  enforce_prompt_injection_guards: true
+  preserve_user_override_blocks: true
+
+observability:
+  audit_log_dir: "audit-reports"
+  write_markdown_summary: true
+  redact_secrets_in_logs: true
