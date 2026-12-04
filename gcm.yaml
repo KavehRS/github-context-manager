@@ -1,0 +1,104 @@
+# GitHub Context Manager configuration.
+# Every key is optional; omitted keys fall back to the defaults in src/gcm/config.py.
+version: 1
+
+# Global kill switch. The `GCM_ENABLED=false` repository variable also stops scheduled runs.
+enabled: true
+
+github:
+  api_url: https://api.github.com
+  # Restrict processing to specific installation IDs. Empty = every installation of the App.
+  installation_ids: []
+
+discovery:
+  # fnmatch patterns matched case-insensitively against "owner/name".
+  include: ["*"]
+  exclude: []
+  include_forks: false
+  include_archived: false
+  include_private: true
+  max_repositories_per_run: 50
+  # A repository containing this file at its root is never modified.
+  opt_out_file: .gcm-ignore
+
+grok:
+  api_url: https://api.x.ai/v1
+  model: grok-4.7
+  max_output_tokens: 6000
+  timeout_seconds: 240
+  max_retries: 3
+  # Leave null to use the model default (reasoning models may ignore it).
+  temperature: null
+
+# USD per 1M tokens (https://docs.x.ai/docs/models). Requests whose prompt reaches
+# long_context_threshold are billed entirely at the long_* rates.
+pricing:
+  grok-4.7:
+    input: 2.00
+    cached_input: 0.50
+    output: 6.00
+    long_context_threshold: 200000
+    long_input: 4.00
+    long_cached_input: 1.00
+    long_output: 12.00
+  grok-4.3:
+    input: 1.25
+    cached_input: 0.20
+    output: 2.50
+    long_context_threshold: 200000
+    long_input: 2.50
+    long_cached_input: 0.40
+    long_output: 5.00
+
+budget:
+  max_tokens_per_run: 3000000
+  max_cost_usd_per_run: 3.00
+  max_cost_usd_per_repo: 0.40
+
+context:
+  # Upper bound for repository content placed into one prompt.
+  max_context_tokens: 60000
+  max_file_bytes: 120000
+  max_file_tokens: 12000
+  max_tree_entries: 1500
+  recent_commits: 15
+
+memory:
+  directory: .context
+  memory_file: MEMORY.md
+  state_file: context.json
+  system_prompt: prompts/memory_system.md
+  request_template: prompts/memory_request.md
+  render_template: templates/MEMORY.md.j2
+
+master_prompt:
+  enabled: true
+  template: prompts/master_prompt.md
+  target: .context/MASTER_PROMPT.md
+  # When true, a small managed block pointing at .context/ is maintained inside AGENTS.md.
+  # Content outside the block markers is never touched.
+  agents_md_block: false
+  agents_md_path: AGENTS.md
+
+portfolio:
+  enabled: true
+  # Repository that receives the cross-repository index. The App must be installed on it.
+  repository: KavehRS/github-context-manager
+  directory: portfolio
+  # This portfolio repository is public, so private repositories are omitted from its index
+  # unless this is set to true. Private repositories still get their own .context/ memory.
+  include_private_in_public_portfolio: false
+
+commit:
+  message_prefix: "chore(context):"
+
+safety:
+  max_files_per_commit: 6
+  max_generated_bytes: 300000
+  # Additional read-protected patterns on top of the built-in list.
+  extra_sensitive_patterns: []
+  # Additional write-forbidden patterns on top of the built-in list.
+  extra_forbidden_write_patterns: []
+
+audit:
+  directory: audit-logs

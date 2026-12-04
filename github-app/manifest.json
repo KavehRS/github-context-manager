@@ -1,0 +1,15 @@
+{
+  "name": "github-context-manager-kavehrs",
+  "url": "https://github.com/KavehRS/github-context-manager",
+  "description": "Maintains AI-ready repository memory (.context/) and synchronizes the Master Prompt.",
+  "public": false,
+  "default_permissions": {
+    "contents": "write",
+    "metadata": "read"
+  },
+  "default_events": [],
+  "hook_attributes": {
+    "url": "https://github.com/KavehRS/github-context-manager",
+    "active": false
+  }
+}

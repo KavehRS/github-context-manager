@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "github-context-manager"
+version = "1.0.0"
+description = "Generates and synchronizes AI-ready repository memory and Master Prompts across GitHub repositories using a GitHub App and the xAI Grok API."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "KavehRS" }]
+dependencies = [
+  "requests>=2.31,<3",
+  "PyJWT[crypto]>=2.8,<3",
+  "PyYAML>=6.0,<7",
+  "Jinja2>=3.1,<4",
+  "jsonschema>=4.21,<5",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "responses>=0.25",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+gcm = "gcm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gcm = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["gcm"]
+known-local-folder = ["fakes", "conftest", "test_context_and_classifier"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108"]
