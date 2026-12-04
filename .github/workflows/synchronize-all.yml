@@ -1,0 +1,115 @@
+name: Synchronize All Repositories
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview and safety-validate changes without committing (recommended first)"
+        required: false
+        type: boolean
+        default: true
+      confirm_sync:
+        description: "Type SYNCHRONIZE to permit live commits when dry_run is false"
+        required: false
+        type: string
+        default: ""
+      repository:
+        description: "Optional single repository override (owner/repo)"
+        required: false
+        type: string
+        default: ""
+      model:
+        description: "Optional xAI Grok model override (default from config: grok-4.7)"
+        required: false
+        type: string
+        default: ""
+  schedule:
+    # Scheduled synchronization stays INACTIVE until repository variable GCM_SYNC_ENABLED == 'true'.
+    - cron: "0 7 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Prevent overlapping runs from issuing concurrent conflicting commits.
+  group: gcm-synchronize-all
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    name: Synchronize Authorized Repositories
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Hard safety gate: scheduled mass sync NEVER runs unless GCM_SYNC_ENABLED == 'true'.
+    if: github.event_name == 'workflow_dispatch' || vars.GCM_SYNC_ENABLED == 'true'
+    steps:
+      - name: Checkout control-plane repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install GitHub Context Manager
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+
+      - name: Validate configuration and live authentication
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_INSTALLATION_ID: ${{ secrets.GITHUB_INSTALLATION_ID }}
+        run: |
+          gcm validate-config --config config/context-manager.yaml
+          gcm validate-deployment --config config/context-manager.yaml --check-live --strict
+
+      - name: Execute context synchronization
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_INSTALLATION_ID: ${{ secrets.GITHUB_INSTALLATION_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_CONFIRM_SYNC: ${{ inputs.confirm_sync }}
+          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_MODEL: ${{ inputs.model }}
+          VAR_SYNC_ENABLED: ${{ vars.GCM_SYNC_ENABLED }}
+        run: |
+          args=(sync --config config/context-manager.yaml)
+
+          if [ -n "$INPUT_REPOSITORY" ]; then
+            args+=(--repo "$INPUT_REPOSITORY")
+          fi
+          if [ -n "$INPUT_MODEL" ]; then
+            args+=(--model "$INPUT_MODEL")
+          fi
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            if [ "$VAR_SYNC_ENABLED" != "true" ]; then
+              echo "Scheduled synchronization is disabled (GCM_SYNC_ENABLED != true)."
+              exit 0
+            fi
+            args+=(--confirm-sync SYNCHRONIZE)
+          else
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              args+=(--dry-run)
+            else
+              args+=(--confirm-sync "$INPUT_CONFIRM_SYNC" --allow-writes)
+            fi
+          fi
+
+          gcm "${args[@]}"
+
+      - name: Upload synchronization audit logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synchronize-all-reports-${{ github.run_id }}
+          path: audit-reports/
+          retention-days: 30
+          if-no-files-found: warn

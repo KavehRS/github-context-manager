@@ -1,0 +1,14 @@
+{
+  "name": "KavehRS GitHub Context Manager",
+  "url": "https://github.com/KavehRS/github-context-manager",
+  "description": "Automated independent repository memory and Master Prompt synchronization (.context/ only) powered by xAI Grok.",
+  "public": false,
+  "hook_attributes": {
+    "active": false
+  },
+  "default_permissions": {
+    "metadata": "read",
+    "contents": "write"
+  },
+  "default_events": []
+}

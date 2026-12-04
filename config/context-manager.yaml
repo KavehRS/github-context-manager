@@ -1,0 +1,95 @@
+# GitHub Context Manager — Operational Configuration
+# Safe defaults: explicit discovery mode, read-only audit first, strict .context/ allowlist.
+
+version: 1
+
+execution:
+  # Default operating mode: "audit" (read-only) or "synchronize" (direct commits to default branch).
+  default_mode: audit
+  # Global kill-switch: must be explicitly set to true (or overridden via CLI --allow-writes)
+  # after validating the initial read-only audit.
+  allow_writes: false
+  # Maximum repositories processed in a single run (safety guardrail).
+  max_repositories_per_run: 25
+  # Hard USD budget cap per execution run.
+  max_cost_usd_per_run: 2.50
+  # Skip committing if generated .context/ files are unchanged.
+  skip_unchanged: true
+  # Commit author metadata for direct commits.
+  commit_author_name: "github-context-manager[bot]"
+  commit_author_email: "github-context-manager[bot]@users.noreply.github.com"
+  commit_message_prefix: "chore(context): synchronize repository context [skip ci]"
+
+grok:
+  # Official xAI Responses API base URL (use https://us.api.x.ai/v1 for US regional processing).
+  base_url: "https://api.x.ai/v1"
+  # Default model (configurable via GCM_GROK_MODEL env var or CLI --model).
+  model: "grok-4.7"
+  # Reasoning effort: low | medium | high | xhigh (null to use model default).
+  reasoning_effort: "low"
+  timeout_seconds: 90.0
+  connect_timeout_seconds: 15.0
+  max_retries: 4
+  retry_backoff_base_seconds: 2.0
+  max_output_tokens: 4096
+  # Zero-data-retention posture: do not retain repository analysis on xAI servers.
+  store_responses: false
+  # Enable deterministic prompt_cache_key routing for higher prompt cache hit rates.
+  enable_prompt_caching: true
+  # Path to model pricing table (relative to repo root).
+  pricing_file: "config/pricing.yaml"
+
+github:
+  api_base_url: "https://api.github.com"
+  api_version: "2022-11-28"
+  timeout_seconds: 30.0
+  max_retries: 3
+  # Discovery mode:
+  # - "explicit": process only repositories listed under discovery.include (safe initial phase).
+  # - "installation": automatically discover all repositories accessible to the GitHub App installation.
+  # - "hybrid": discover installation repos, intersect with include if non-empty, apply exclusions.
+  discovery_mode: "explicit"
+  # Safety: never allow force push or branch protection bypass (enforced in code as well).
+  verify_commits: true
+
+discovery:
+  # Initial explicit repository list (owner/repo). Add target repositories here before enabling
+  # installation-wide discovery.
+  include:
+    - "KavehRS/github-context-manager"
+  # Glob or exact patterns excluded from processing in ALL discovery modes.
+  exclude: []
+  skip_archived: true
+  skip_disabled: true
+  skip_forks: true
+  skip_empty: true
+  # Per-repository policy overrides keyed by "owner/repo".
+  repository_policies:
+    "KavehRS/github-context-manager":
+      mode: "audit"
+      sync_enabled: false
+      notes: "Control-plane repository: start with read-only audit until validated."
+
+safety:
+  # Strict allowlist: ONLY these repository-relative paths may ever be created or modified.
+  allowed_paths:
+    - ".context/MEMORY.md"
+    - ".context/MASTER_PROMPT.md"
+    - ".context/context.json"
+  # Hard limits on generated diffs and file sizes.
+  max_files_per_commit: 3
+  max_file_bytes: 131072
+  max_total_diff_bytes: 262144
+  # Collection limits (prevent reading oversized or sensitive files).
+  max_collected_files: 40
+  max_bytes_per_collected_file: 16384
+  max_total_collected_bytes: 120000
+  # Mandatory protections (cannot be disabled in production).
+  enforce_secret_scanning: true
+  enforce_prompt_injection_guards: true
+  preserve_user_override_blocks: true
+
+observability:
+  audit_log_dir: "audit-reports"
+  write_markdown_summary: true
+  redact_secrets_in_logs: true
