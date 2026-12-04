@@ -133,7 +133,7 @@ def run_manifest_flow(name: str, homepage: str, *, org: str | None = None, port:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     start = f"http://127.0.0.1:{port}/"
-    print(f"Open {start} in your browser (signed in to GitHub as the App owner).")
+    print(f"Open {start} in your browser (signed in to GitHub as the App owner).", flush=True)
     if open_browser:
         webbrowser.open(start)
     try:

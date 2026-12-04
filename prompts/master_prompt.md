@@ -5,7 +5,7 @@
 > (template `{{ template_hash }}`, generator {{ generator_version }}). Edit the central template in the
 > manager repository, not this file; local edits are overwritten on the next sync.
 
-You are working in **{{ repo.full_name }}**, a {{ memory.status }} {{ memory.category | replace("-", " ") }} repository.
+You are working in **{{ repo.full_name }}** (category: {{ memory.category }}; status: {{ memory.status }}).
 
 {{ memory.summary }}
 

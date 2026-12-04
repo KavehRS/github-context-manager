@@ -47,7 +47,7 @@ class GitHubAppAuth:
         payload = {"iat": now - 60, "exp": now + 540, "iss": self.app_id}
         try:
             return jwt.encode(payload, self._private_key, algorithm="RS256")
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, jwt.exceptions.PyJWTError) as exc:
             raise CredentialsError("GCM_APP_PRIVATE_KEY could not be loaded as an RSA private key") from exc
 
     def get_app(self) -> dict:

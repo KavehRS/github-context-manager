@@ -1,0 +1,98 @@
+name: Context Sync
+
+on:
+  schedule:
+    # Daily at 03:17 UTC. Unchanged repositories are skipped without any Grok API call.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: generate previews (uploaded as an artifact) but do not commit"
+        type: boolean
+        default: true
+      offline:
+        description: "Offline: heuristic memory only, no xAI API calls"
+        type: boolean
+        default: false
+      force:
+        description: "Force: regenerate memory even for unchanged repositories"
+        type: boolean
+        default: false
+      repositories:
+        description: "Limit to these repositories (space or comma separated owner/name). Empty = all"
+        type: string
+        default: ""
+
+# The workflow's own GITHUB_TOKEN is not used for writes; all repository access goes through
+# short-lived GitHub App installation tokens limited to contents:write + metadata:read.
+permissions:
+  contents: read
+
+concurrency:
+  group: context-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: vars.GCM_ENABLED != 'false'
+    steps:
+      - name: Check configuration
+        id: preflight
+        env:
+          HAS_APP_ID: ${{ secrets.GCM_APP_ID != '' }}
+          HAS_KEY: ${{ secrets.GCM_APP_PRIVATE_KEY != '' }}
+          HAS_XAI: ${{ secrets.XAI_API_KEY != '' }}
+          OFFLINE: ${{ inputs.offline || false }}
+        run: |
+          missing=""
+          [ "$HAS_APP_ID" = "true" ] || missing="$missing GCM_APP_ID"
+          [ "$HAS_KEY" = "true" ] || missing="$missing GCM_APP_PRIVATE_KEY"
+          if [ "$OFFLINE" != "true" ] && [ "$HAS_XAI" != "true" ]; then missing="$missing XAI_API_KEY"; fi
+          if [ -n "$missing" ]; then
+            echo "::warning title=Context Sync not configured::Missing repository secrets:$missing. See docs/SETUP.md."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.preflight.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.preflight.outputs.configured == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        if: steps.preflight.outputs.configured == 'true'
+        run: python -m pip install --upgrade pip && pip install .
+
+      - name: Run context sync
+        if: steps.preflight.outputs.configured == 'true'
+        env:
+          GCM_APP_ID: ${{ secrets.GCM_APP_ID }}
+          GCM_APP_PRIVATE_KEY: ${{ secrets.GCM_APP_PRIVATE_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GROK_MODEL: ${{ vars.GROK_MODEL }}
+          GCM_ENABLED: ${{ vars.GCM_ENABLED }}
+          # Inputs are passed through the environment, never interpolated into the script.
+          GCM_DRY_RUN: ${{ inputs.dry_run || false }}
+          GCM_OFFLINE: ${{ inputs.offline || false }}
+          GCM_FORCE: ${{ inputs.force || false }}
+          GCM_REPOSITORIES: ${{ inputs.repositories || '' }}
+        run: python -m gcm run
+
+      - name: Upload audit log and previews
+        if: always() && steps.preflight.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-sync-${{ github.run_id }}
+          path: |
+            audit-logs/
+            output/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -47,5 +47,9 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
 ignore = ["S101"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["gcm"]
+known-local-folder = ["fakes", "conftest", "test_context_and_classifier"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108"]
