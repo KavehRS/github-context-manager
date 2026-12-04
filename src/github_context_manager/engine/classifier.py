@@ -46,25 +46,45 @@ def heuristic_classify(snapshot: RepoSnapshot) -> ProjectClassification:
     languages = [lang for lang, _ in lang_counts.most_common()]
     primary_language = languages[0] if languages else (snapshot.repo.language or "unknown")
 
+    manifest_names = {
+        "pyproject.toml",
+        "requirements.txt",
+        "package.json",
+        "cargo.toml",
+        "go.mod",
+        "gemfile",
+        "composer.json",
+        "pom.xml",
+    }
+    manifest_content = "\n".join(
+        f.content.lower()
+        for f in snapshot.collected_files
+        if PurePosixPath(f.path.lower()).name in manifest_names
+    )
+
     frameworks: list[str] = []
-    joined_content = "\n".join(f.content.lower() for f in snapshot.collected_files)
-    framework_signals = [
+    manifest_signals = [
         ("Pydantic", "pydantic"),
         ("FastAPI", "fastapi"),
         ("Django", "django"),
         ("Flask", "flask"),
         ("httpx", "httpx"),
+        ("PyJWT", "pyjwt"),
         ("pytest", "pytest"),
         ("React", '"react"'),
         ("Next.js", '"next"'),
         ("Express", '"express"'),
-        ("Terraform", ".tf"),
-        ("Docker", "dockerfile"),
-        ("GitHub Actions", ".github/workflows/"),
     ]
-    for label, signal in framework_signals:
-        if signal in joined_content or any(signal in p for p in lower_paths):
+    for label, signal in manifest_signals:
+        if signal in manifest_content:
             frameworks.append(label)
+
+    if any(p.endswith(".tf") for p in lower_paths):
+        frameworks.append("Terraform")
+    if any(PurePosixPath(p).name == "dockerfile" or p.endswith(".dockerfile") for p in lower_paths):
+        frameworks.append("Docker")
+    if any(p.startswith(".github/workflows/") for p in lower_paths):
+        frameworks.append("GitHub Actions")
 
     # Infer project type from structure & manifests.
     has_workflows = any(p.startswith(".github/workflows/") for p in lower_paths)

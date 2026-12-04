@@ -129,10 +129,6 @@ SENSITIVE_PATH_PATTERNS: tuple[str, ...] = (
     "*.tfstate.*",
     "*.tfvars",
     "*.tfvars.*",
-    "*secret*",
-    "*secrets*",
-    "*credential*",
-    "*credentials*",
     "*kubeconfig*",
     ".netrc",
     ".npmrc",
@@ -145,6 +141,25 @@ SENSITIVE_PATH_PATTERNS: tuple[str, ...] = (
     "*.db",
     "*.dump",
     "*.bak",
+)
+
+SENSITIVE_KEYWORD_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        "",
+        ".json",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".ini",
+        ".cfg",
+        ".conf",
+        ".env",
+        ".txt",
+        ".xml",
+        ".properties",
+        ".plist",
+        ".csv",
+    }
 )
 
 # Allowlisted harmless documentation/template filenames that may contain words like "secret"
@@ -219,6 +234,11 @@ def is_sensitive_file_path(path: str) -> bool:
     for pattern in SENSITIVE_PATH_PATTERNS:
         if fnmatch.fnmatch(lowered, pattern) or fnmatch.fnmatch(basename, pattern):
             return True
+
+    # Exclude config/data/extensionless files carrying secret or credential names.
+    suffix = PurePosixPath(basename).suffix
+    if suffix in SENSITIVE_KEYWORD_EXTENSIONS and ("secret" in basename or "credential" in basename):
+        return True
 
     # Specifically protect GitHub App private keys or credentials anywhere in tree.
     return basename.endswith((".key", ".pem", ".p12", ".pfx", ".kdbx", ".gpg", ".asc"))

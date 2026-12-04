@@ -83,6 +83,7 @@ def test_sensitive_file_exclusion() -> None:
     assert is_sensitive_file_path("README.md") is False
     assert is_sensitive_file_path(".env.example") is False
     assert is_sensitive_file_path("src/github_context_manager/cli.py") is False
+    assert is_sensitive_file_path("src/github_context_manager/safety/secrets.py") is False
 
 
 def test_secret_detection_and_redaction() -> None:
