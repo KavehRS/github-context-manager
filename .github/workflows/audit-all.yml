@@ -1,0 +1,82 @@
+name: Audit All Repositories
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run_preview:
+        description: "Generate full .context/ previews without committing"
+        required: false
+        type: boolean
+        default: false
+      model:
+        description: "Optional xAI Grok model override (default from config: grok-4.7)"
+        required: false
+        type: string
+        default: ""
+  schedule:
+    # Weekly read-only audit every Monday at 06:00 UTC.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gcm-audit-all
+  cancel-in-progress: false
+
+jobs:
+  audit-all:
+    name: Read-Only Context Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout control-plane repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install GitHub Context Manager
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+
+      - name: Validate configuration and deployment prerequisites
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_INSTALLATION_ID: ${{ secrets.GITHUB_INSTALLATION_ID }}
+        run: |
+          gcm validate-config --config config/context-manager.yaml
+          gcm validate-deployment --config config/context-manager.yaml --check-live --strict
+
+      - name: Run read-only audit across authorized repositories
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_INSTALLATION_ID: ${{ secrets.GITHUB_INSTALLATION_ID }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run_preview }}
+          INPUT_MODEL: ${{ inputs.model }}
+        run: |
+          args=(audit --config config/context-manager.yaml)
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ -n "$INPUT_MODEL" ]; then
+            args+=(--model "$INPUT_MODEL")
+          fi
+          gcm "${args[@]}"
+
+      - name: Upload audit logs and summary reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-all-reports-${{ github.run_id }}
+          path: audit-reports/
+          retention-days: 30
+          if-no-files-found: warn
